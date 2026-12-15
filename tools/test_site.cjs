@@ -1,6 +1,8 @@
 // 体験サイトの試験: ヘッドレスの Edge を CDP で動かし，各ページを開いて操作し，結果と画面を残す．
 // 使い方: node tools/test_site.cjs <出力フォルダ>
 // http（このスクリプトの中の小さなサーバー）と file:// の両方で開く．
+// 公開したサイトで試すとき: SITE_BASE=https://kjmtks.github.io/ouj-learning-computer/ node tools/test_site.cjs tools/out/site-live
+// （http の分をそのアドレスで行う．配られるバイトが docs のファイルと同じかも確かめる）
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -71,7 +73,8 @@ class CDP {
 
 async function main() {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = 'http://127.0.0.1:' + server.address().port + '/';
+  const base = process.env.SITE_BASE ? process.env.SITE_BASE.replace(/\/?$/, '/') : 'http://127.0.0.1:' + server.address().port + '/';
+  console.log('base: ' + base);
   const profile = path.join(OUT, 'profile');
   const edge = spawn(EDGE, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + profile, '--remote-debugging-port=' + PORT, 'about:blank'], { stdio: 'ignore' });
   let ver = null;
@@ -139,6 +142,16 @@ async function main() {
   await shot('index', true);
   noErrors('index');
 
+  // ---------- 配られるバイト = docs のファイル（見本の改行 CR LF も） ----------
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]));
+  for (const f of walk(ROOT)) {
+    const rel = path.relative(ROOT, f).split(path.sep).join('/');
+    if (rel === '.nojekyll') continue;
+    const res = await fetch(base + rel.split('/').map(encodeURIComponent).join('/'));
+    const got = Buffer.from(await res.arrayBuffer());
+    record('bytes', rel, res.status === 200 && got.equals(fs.readFileSync(f)), { status: res.status, bytes: got.length });
+  }
+
   // ---------- W1 ----------
   await open(base + 'paper-computer.html');
   let r = await ev(() => {
@@ -146,19 +159,21 @@ async function main() {
     for (let i = 0; i < 4; i++) step.click();
     return { msg: document.getElementById('pc-message').textContent, acc: document.getElementById('pc-acc').textContent };
   });
-  record('W1', 'runs to stop with 7 in box 7', r.msg.indexOf('7 番地の箱には 7') >= 0, r);
+  record('W1', 'runs to stop with 7000 (the new balance) in box 7', r.msg.indexOf('7 番地の箱には 7000 ') >= 0 && r.acc === '7000', r);
   r = await ev(() => {
     document.getElementById('btn-view').click();
     const vals = Array.from(document.querySelectorAll('.pc-input')).map((i) => i.value);
     const inp = document.querySelectorAll('.pc-input')[1];
-    inp.value = '５６';
+    inp.value = '４６';
     inp.dispatchEvent(new Event('change'));
     document.getElementById('btn-restart').click();
     for (let i = 0; i < 4; i++) document.getElementById('btn-step').click();
     return { vals, msg: document.getElementById('pc-message').textContent, table: document.getElementById('code-table').open };
   });
   record('W1', 'numbers view shows 15 26 37 0', r.vals.slice(0, 4).join(' ') === '15 26 37 0', r.vals);
-  record('W1', 'edit 26 -> 56 (full-width) multiplies', r.msg.indexOf('7 番地の箱には 12') >= 0, r.msg);
+  record('W1', 'edit 26 -> 46 (full-width) subtracts: withdrawal 3000', r.msg.indexOf('7 番地の箱には 3000 ') >= 0, r.msg);
+  r = await ev(() => { document.getElementById('btn-reset').click(); document.getElementById('btn-view').click(); const names = Array.from(document.querySelectorAll('.pc-addr')).map((e) => e.textContent).slice(5, 8).join(' / '); document.getElementById('btn-view').click(); return names; });
+  record('W1', 'data boxes named in the words view', r === '5 番地（残高） / 6 番地（出し入れ） / 7 番地（新しい残高）', r);
   await ev(() => { document.getElementById('btn-reset').click(); document.getElementById('btn-view').click(); document.getElementById('btn-step').click(); document.getElementById('btn-step').click(); return 1; });
   await shot('w1-paper-computer', true);
   noErrors('W1');

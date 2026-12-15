@@ -22,7 +22,9 @@
   <p><b>困ったら:</b> 手を挙げてください．</p>
 </div>
 
-<p><b>予想:</b> 最後に 7 番地の箱に入る数はいくつでしょう．予想してから進めてください．</p>
+<p class="job"><b>このコンピュータの仕事:</b> 通帳の残高の計算です．5 番地に今の残高 5000 円，6 番地に出し入れする額 2000 円が入っています．命令を実行すると，7 番地に新しい残高が書かれます．</p>
+
+<p><b>予想:</b> 最後に 7 番地の箱（新しい残高）に入る数はいくつでしょう．予想してから進めてください．</p>
 
 <div class="pc-status">
   <div class="pc-stat"><div class="label">次に実行する箱</div><div class="big" id="pc-next">0 番地</div></div>
@@ -57,7 +59,7 @@
     <tr><td>5□</td><td>手元の数に，□ 番地の数を掛ける</td></tr>
     <tr><td>0 から 9</td><td>止まる</td></tr>
   </table>
-  <p>数で見ているときは，箱の数を書き換えられます．たとえば 2 番目の命令 26 を 56 にすると，足す代わりに掛けます．書き換えたら「最初の命令に戻る」を押して，もう一度進めてください．</p>
+  <p>数で見ているときは，箱の数を書き換えられます．書き換えたら「最初の命令に戻る」を押して，もう一度進めてください．</p>
 </details>
 </main>
 <footer>このページで扱うものは，お使いのパソコンの中だけで動き，どこにも送りません．</footer>
@@ -66,8 +68,11 @@
 (function () {
   'use strict';
   var T = Taiken;
-  var INITIAL = [15, 26, 37, 0, 0, 3, 4, 0, 0, 0];
+  /* 仕事: 通帳の残高の計算（5 番地 今の残高，6 番地 出し入れする額，7 番地 新しい残高）．
+     26（足す）を 46（引く）に書き換えると，預け入れの計算が引き出しの計算になる */
+  var INITIAL = [15, 26, 37, 0, 0, 5000, 2000, 0, 0, 0];
   var PROGRAM_BOXES = 5; /* 言葉で見せるときに命令として見せる箱（0〜4 番地） */
+  var DATA_NAMES = { 5: '残高', 6: '出し入れ', 7: '新しい残高' }; /* 言葉で見せるときの数の箱の名前 */
   var mem = INITIAL.slice();
   var pc = 0;
   var acc = 0;
@@ -106,7 +111,7 @@
       else if (i === hl.write) { cls += ' is-write'; tag = '書いた'; }
       if (!halted && i === pc) { cls += ' is-next'; tag = tag ? tag + '．次はここ' : '次はここ'; }
       var cell = T.el('div', { class: cls });
-      cell.appendChild(T.el('div', { class: 'pc-addr', text: i + ' 番地' + (numbersView ? '' : (i < PROGRAM_BOXES ? '（命令）' : '（数）')) }));
+      cell.appendChild(T.el('div', { class: 'pc-addr', text: i + ' 番地' + (numbersView ? '' : (i < PROGRAM_BOXES ? '（命令）' : '（' + (DATA_NAMES[i] || '数') + '）')) }));
       if (numbersView) {
         var inp = T.el('input', { type: 'text', inputmode: 'numeric', class: 'pc-input mono', value: String(mem[i]), 'aria-label': i + ' 番地の数' });
         inp.addEventListener('change', makeEdit(i, inp));
