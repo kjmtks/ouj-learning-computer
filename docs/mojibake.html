@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文字化け｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第4回 バイナリデータとテキストデータ</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>文字化け</h1>
+<div class="todo">
+  <p><b>すること:</b> 下の枠に字を打ちます．</p>
+  <p><b>見えるもの:</b> 字を一方の約束でバイトにして，もう一方の約束で読むと，別の字になります．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<p><label>字を打つ <input type="text" id="mj-input" value="郵便番号" size="20"></label></p>
+<p>見本:
+  <button type="button" class="mj-sample">郵便番号</button>
+  <button type="button" class="mj-sample">放送大学</button>
+  <button type="button" class="mj-sample">こんにちは</button>
+  <button type="button" class="mj-sample">7600000</button>
+</p>
+<p><button type="button" id="mj-hex">バイトを 16 進で見る</button></p>
+
+<div class="box">
+  <h2>UTF-8 で書いて，Shift_JIS で読む</h2>
+  <p>UTF-8 のバイト: <span class="mono" id="u8-bytes"></span></p>
+  <p>Shift_JIS の表で読むと:</p>
+  <p class="tb-value" id="u8-as-sj"></p>
+</div>
+
+<div class="box">
+  <h2>Shift_JIS で書いて，UTF-8 で読む</h2>
+  <p>Shift_JIS のバイト: <span class="mono" id="sj-bytes"></span></p>
+  <p>UTF-8 の表で読むと:</p>
+  <p class="tb-value" id="sj-as-u8"></p>
+  <p class="note">UTF-8 の約束に合わないバイトの所は {REPLACEMENT} になります．</p>
+</div>
+
+<p class="note">ファイルにはバイトの並びしか入っていません．どの約束（文字の表）で読むかを取り違えると，字が化けます．</p>
+</main>
+<footer>このページで扱うものは，お使いのパソコンの中だけで動き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+  var hex = false;
+  var input = T.$('#mj-input');
+  T.$$('.note').forEach(function (n) { n.textContent = n.textContent.replace('{REPLACEMENT}', T.REPLACEMENT); });
+
+  function render() {
+    var s = input.value;
+    var u8 = T.utf8Encode(s);
+    var sj = T.sjisEncode(s);
+    T.$('#u8-bytes').textContent = s === '' ? '' : T.byteText(u8, hex) + '（' + u8.length + ' バイト）';
+    T.$('#u8-as-sj').textContent = T.visibleText(T.decode(u8, 'shift_jis') || '');
+    T.$('#sj-bytes').textContent = s === '' ? '' : T.byteText(sj.bytes, hex) + '（' + sj.bytes.length + ' バイト）'
+      + (sj.missing.length ? '．「' + sj.missing.join('') + '」は Shift_JIS にない字なので ? にしました' : '');
+    T.$('#sj-as-u8').textContent = T.visibleText(T.decode(sj.bytes, 'utf-8') || '');
+  }
+
+  input.addEventListener('input', render);
+  T.$$('.mj-sample').forEach(function (b) {
+    b.addEventListener('click', function () { input.value = b.textContent; render(); });
+  });
+  T.$('#mj-hex').addEventListener('click', function () {
+    hex = !hex;
+    this.textContent = hex ? 'バイトを 10 進で見る' : 'バイトを 16 進で見る';
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

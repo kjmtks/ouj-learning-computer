@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ファクスの送り方｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第3回・第4回</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>ファクスの送り方</h1>
+<div class="todo">
+  <p><b>すること:</b> マスを押して白と黒を描きます．</p>
+  <p><b>見えるもの:</b> 1 行ずつ「白が何個，黒が何個」と数えて送ると，送る数がどれだけ少なくなるかが出ます．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<p class="dn-tools">塗る色:
+  <button type="button" class="pen" data-v="0" aria-pressed="true"><span class="swatch" style="background:#000"></span>黒</button>
+  <button type="button" class="pen" data-v="255" aria-pressed="false"><span class="swatch" style="background:#fff"></span>白</button>
+  <button type="button" id="btn-sample">見本の 7 を出す</button>
+  <button type="button" id="btn-clear">全部白にする</button>
+</p>
+
+<div class="fx-layout">
+  <div>
+    <div id="fx-grid"></div>
+  </div>
+  <div>
+    <p class="message" id="fx-total" aria-live="polite"></p>
+    <table class="plain fx-rows" id="fx-rows">
+      <tr><th>行</th><th>送る数（白，黒，白，… の個数）</th></tr>
+    </table>
+  </div>
+</div>
+<p class="note">ファクスは，紙を細かい点に分けて白か黒かを読み，1 行ずつ白と黒の続く個数を送ります（実際の機械はこの個数をさらに短い 0 と 1 の並びにして送ります）．白が多い紙ほど，送る数が少なくなります．</p>
+</main>
+<footer>このページで扱うものは，お使いのパソコンの中だけで動き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+  var SIZE = 16;
+  var pen = 0;
+
+  function sample() {
+    return T.patternValues(T.SEVEN).map(function (v) { return v < 255 ? 0 : 255; });
+  }
+  var grid = new T.Grid(T.$('#fx-grid'), {
+    size: SIZE, values: sample(), editable: true, label: '白と黒のマス目',
+    pen: function () { return pen; },
+    onChange: render
+  });
+
+  function runs(row) {
+    var out = [];
+    var color = 255;
+    var n = 0;
+    row.forEach(function (v) {
+      if (v === color) { n++; return; }
+      out.push(n);
+      color = v;
+      n = 1;
+    });
+    out.push(n);
+    return out;
+  }
+  function render() {
+    var table = T.$('#fx-rows');
+    while (table.rows.length > 1) table.deleteRow(1);
+    var total = 0;
+    for (var y = 0; y < SIZE; y++) {
+      var r = runs(grid.values.slice(y * SIZE, (y + 1) * SIZE));
+      total += r.length;
+      table.appendChild(T.el('tr', null, [T.el('td', { text: y + 1 }), T.el('td', { class: 'mono', text: r.join('，') })]));
+    }
+    T.$('#fx-total').textContent = 'マスを 1 つずつ送ると 256 個．白と黒の個数で送ると ' + total + ' 個の数です（1 行は白の個数から始めます）．';
+  }
+
+  T.$$('.pen').forEach(function (b) {
+    b.addEventListener('click', function () {
+      pen = parseInt(b.getAttribute('data-v'), 10);
+      T.$$('.pen').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+    });
+  });
+  T.$('#btn-sample').addEventListener('click', function () { grid.setValues(sample()); render(); });
+  T.$('#btn-clear').addEventListener('click', function () {
+    var w = [];
+    for (var i = 0; i < SIZE * SIZE; i++) w.push(255);
+    grid.setValues(w);
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

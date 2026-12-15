@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>紙のコンピュータ｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第1回 コンピュータの基本</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>紙のコンピュータ</h1>
+<div class="todo">
+  <p><b>すること:</b> 「1 つ進める」を押して，命令を 1 つずつ実行します．</p>
+  <p><b>見えるもの:</b> 読んだ箱が色で光り，計算の結果が箱に入ります．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<p><b>予想:</b> 最後に 7 番地の箱に入る数はいくつでしょう．予想してから進めてください．</p>
+
+<div class="pc-status">
+  <div class="pc-stat"><div class="label">次に実行する箱</div><div class="big" id="pc-next">0 番地</div></div>
+  <div class="pc-stat"><div class="label">手元の数（計算の途中）</div><div class="big" id="pc-acc">0</div></div>
+</div>
+
+<div>
+  <button type="button" class="primary" id="btn-step">1 つ進める</button>
+  <button type="button" id="btn-run">続けて進める</button>
+  <button type="button" id="btn-restart">最初の命令に戻る</button>
+  <button type="button" id="btn-reset">箱の中身も元に戻す</button>
+</div>
+
+<p class="message" id="pc-message" aria-live="polite">まだ何も実行していません．「1 つ進める」を押してください．</p>
+
+<div class="pc-memory" id="pc-memory"></div>
+
+<p>
+  <button type="button" id="btn-view">命令を数で見る</button>
+  <span class="note" id="view-note">いまは命令を言葉で見せています．</span>
+</p>
+
+<details id="code-table">
+  <summary>命令の表（数と命令の対応）</summary>
+  <p>命令は 2 けたの数です．十の位が命令の種類，一の位が番地（箱の番号）です．</p>
+  <table class="plain left codes">
+    <tr><th>数</th><th>命令</th></tr>
+    <tr><td>1□</td><td>□ 番地の数を読んで，手元に置く</td></tr>
+    <tr><td>2□</td><td>手元の数に，□ 番地の数を足す</td></tr>
+    <tr><td>3□</td><td>手元の数を，□ 番地に書く</td></tr>
+    <tr><td>4□</td><td>手元の数から，□ 番地の数を引く</td></tr>
+    <tr><td>5□</td><td>手元の数に，□ 番地の数を掛ける</td></tr>
+    <tr><td>0 から 9</td><td>止まる</td></tr>
+  </table>
+  <p>数で見ているときは，箱の数を書き換えられます．たとえば 2 番目の命令 26 を 56 にすると，足す代わりに掛けます．書き換えたら「最初の命令に戻る」を押して，もう一度進めてください．</p>
+</details>
+</main>
+<footer>このページで扱うものは，お使いのパソコンの中だけで動き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+  var INITIAL = [15, 26, 37, 0, 0, 3, 4, 0, 0, 0];
+  var PROGRAM_BOXES = 5; /* 言葉で見せるときに命令として見せる箱（0〜4 番地） */
+  var mem = INITIAL.slice();
+  var pc = 0;
+  var acc = 0;
+  var halted = false;
+  var numbersView = false;
+  var timer = null;
+  var hl = { exec: -1, read: -1, write: -1 };
+
+  var memEl = T.$('#pc-memory');
+  var msgEl = T.$('#pc-message');
+
+  function decode(v) {
+    if (typeof v !== 'number' || v < 0 || v > 99 || Math.floor(v) !== v) return { op: -1, addr: -1 };
+    return { op: Math.floor(v / 10), addr: v % 10 };
+  }
+  function words(v) {
+    var d = decode(v);
+    switch (d.op) {
+      case 0: return '止まる';
+      case 1: return d.addr + ' 番地の数を読む';
+      case 2: return d.addr + ' 番地の数を足す';
+      case 3: return d.addr + ' 番地に書く';
+      case 4: return d.addr + ' 番地の数を引く';
+      case 5: return d.addr + ' 番地の数を掛ける';
+      default: return '（この数の命令はない）';
+    }
+  }
+
+  function render() {
+    T.clear(memEl);
+    for (var i = 0; i < mem.length; i++) {
+      var cls = 'pc-cell';
+      var tag = '';
+      if (i === hl.exec) { cls += ' is-exec'; tag = '実行した命令'; }
+      else if (i === hl.read) { cls += ' is-read'; tag = '読んだ数'; }
+      else if (i === hl.write) { cls += ' is-write'; tag = '書いた'; }
+      if (!halted && i === pc) { cls += ' is-next'; tag = tag ? tag + '．次はここ' : '次はここ'; }
+      var cell = T.el('div', { class: cls });
+      cell.appendChild(T.el('div', { class: 'pc-addr', text: i + ' 番地' + (numbersView ? '' : (i < PROGRAM_BOXES ? '（命令）' : '（数）')) }));
+      if (numbersView) {
+        var inp = T.el('input', { type: 'text', inputmode: 'numeric', class: 'pc-input mono', value: String(mem[i]), 'aria-label': i + ' 番地の数' });
+        inp.addEventListener('change', makeEdit(i, inp));
+        cell.appendChild(inp);
+      } else if (i < PROGRAM_BOXES) {
+        cell.appendChild(T.el('div', { class: 'pc-content', text: words(mem[i]) }));
+      } else {
+        cell.appendChild(T.el('div', { class: 'pc-content data', text: String(mem[i]) }));
+      }
+      cell.appendChild(T.el('div', { class: 'pc-tag', text: tag }));
+      memEl.appendChild(cell);
+    }
+    T.$('#pc-next').textContent = halted ? '止まっています' : (pc <= 9 ? pc + ' 番地' : '箱の終わり');
+    T.$('#pc-acc').textContent = String(acc);
+    T.$('#btn-step').disabled = halted;
+    T.$('#btn-run').disabled = halted && !timer;
+  }
+
+  function makeEdit(i, inp) {
+    return function () {
+      var v = T.toInt(inp.value);
+      if (v === null || v < -9999 || v > 9999) {
+        inp.value = String(mem[i]);
+        msgEl.textContent = '箱には -9999 から 9999 までの整数を入れられます．';
+        return;
+      }
+      mem[i] = v;
+      msgEl.textContent = i + ' 番地の数を ' + v + ' にしました．' + (i < PROGRAM_BOXES ? '命令としては「' + words(v) + '」です．' : '');
+      render();
+    };
+  }
+
+  function say(head, body) {
+    msgEl.textContent = head + body;
+  }
+
+  function step() {
+    if (halted) return;
+    hl = { exec: -1, read: -1, write: -1 };
+    if (pc > 9) {
+      halted = true;
+      say('', '10 個の箱の終わりまで来たので，止まりました．');
+      stopRun();
+      render();
+      return;
+    }
+    var here = pc;
+    var v = mem[here];
+    var d = decode(v);
+    hl.exec = here;
+    var head = numbersView
+      ? here + ' 番地の数は ' + v + '．' + (d.op >= 0 && d.op <= 5 ? (d.op === 0 ? '十の位が 0 なので「止まる」．' : '十の位 ' + d.op + ' が命令の種類，一の位 ' + d.addr + ' が番地．') : '')
+      : here + ' 番地の命令「' + words(v) + '」を実行しました．';
+    var a = d.addr;
+    switch (d.op) {
+      case 1:
+        acc = mem[a]; hl.read = a;
+        say(head, a + ' 番地の数 ' + mem[a] + ' を読んで，手元に置きました．');
+        break;
+      case 2:
+        hl.read = a;
+        say(head, '手元の数 ' + acc + ' に ' + a + ' 番地の数 ' + mem[a] + ' を足して，手元の数は ' + (acc + mem[a]) + ' になりました．');
+        acc = acc + mem[a];
+        break;
+      case 3:
+        mem[a] = acc; hl.write = a;
+        say(head, '手元の数 ' + acc + ' を ' + a + ' 番地に書きました．');
+        break;
+      case 4:
+        hl.read = a;
+        say(head, '手元の数 ' + acc + ' から ' + a + ' 番地の数 ' + mem[a] + ' を引いて，手元の数は ' + (acc - mem[a]) + ' になりました．');
+        acc = acc - mem[a];
+        break;
+      case 5:
+        hl.read = a;
+        say(head, '手元の数 ' + acc + ' に ' + a + ' 番地の数 ' + mem[a] + ' を掛けて，手元の数は ' + (acc * mem[a]) + ' になりました．');
+        acc = acc * mem[a];
+        break;
+      case 0:
+        halted = true;
+        say(head, '止まりました．7 番地の箱には ' + mem[7] + ' が入っています．');
+        break;
+      default:
+        halted = true;
+        say(head, 'この数に当たる命令がないので，止まりました．');
+    }
+    if (!halted) pc = here + 1;
+    if (halted) stopRun();
+    render();
+  }
+
+  function stopRun() {
+    if (timer) { clearInterval(timer); timer = null; }
+    T.$('#btn-run').textContent = '続けて進める';
+  }
+  function toggleRun() {
+    if (timer) { stopRun(); render(); return; }
+    if (halted) return;
+    T.$('#btn-run').textContent = '止める';
+    step();
+    if (!halted) timer = setInterval(step, 1200);
+  }
+
+  T.$('#btn-step').addEventListener('click', function () { stopRun(); step(); });
+  T.$('#btn-run').addEventListener('click', toggleRun);
+  T.$('#btn-restart').addEventListener('click', function () {
+    stopRun();
+    pc = 0; acc = 0; halted = false; hl = { exec: -1, read: -1, write: -1 };
+    msgEl.textContent = '0 番地の命令に戻りました．箱の中身はそのままです．';
+    render();
+  });
+  T.$('#btn-reset').addEventListener('click', function () {
+    stopRun();
+    mem = INITIAL.slice();
+    pc = 0; acc = 0; halted = false; hl = { exec: -1, read: -1, write: -1 };
+    msgEl.textContent = '箱の中身を最初の形に戻しました．';
+    render();
+  });
+  T.$('#btn-view').addEventListener('click', function () {
+    numbersView = !numbersView;
+    this.textContent = numbersView ? '命令を言葉で見る' : '命令を数で見る';
+    T.$('#view-note').textContent = numbersView
+      ? 'いまはすべての箱を数で見せています．命令も数です．'
+      : 'いまは命令を言葉で見せています．';
+    if (numbersView) T.$('#code-table').open = true;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

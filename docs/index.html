@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <span class="site">学習するコンピュータの基礎 体験ページ</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>学習するコンピュータの基礎 体験ページ</h1>
+<p class="lead">放送大学の面接授業「学習するコンピュータの基礎」（2026 年度 第 2 学期，香川学習センター）で使うページです．授業で言われたページを開いてください．</p>
+<p>文字が小さいときは，右上の「文字を大きく」を押してください．</p>
+
+<div class="box">
+<h2>演習ブック（Excel のファイル）</h2>
+<p><a class="button primary" id="workbook-link" href="files/learning-computer-workbook.xlsx" download="学習するコンピュータ_演習.xlsx">演習ブックをダウンロード</a></p>
+<ol class="steps">
+  <li>上のボタンを押すと，ファイル「学習するコンピュータ_演習.xlsx」が「ダウンロード」のフォルダに入ります．</li>
+  <li>そのファイルを開きます（ブラウザの右上か下に出るファイル名を押すか，「ダウンロード」のフォルダでダブルクリック）．</li>
+  <li>Excel の上に黄色の帯（保護されたビュー）が出たら，帯の右の「編集を有効にする」を押します．</li>
+  <li>薄い黄色のセルに打ち込みます．ほかのセルは，うっかり消さないように書き換えられなくしてあります．</li>
+</ol>
+</div>
+
+<h2>第1回 コンピュータの基本（12 月 19 日 9:50〜11:20）</h2>
+<ul class="pages">
+  <li><a href="paper-computer.html">紙のコンピュータ</a> 番地のついた箱の命令を，1 つずつ実行する</li>
+</ul>
+
+<h2>第2回 数値データの表現方法（11:30〜13:00）</h2>
+<ul class="pages">
+  <li><a href="binary-abacus.html">2 進そろばん</a> 0 と 1 の 8 本の桁で数を作る</li>
+  <li><a href="switch-adder.html">スイッチで足し算</a> 0 と 1 の足し算と繰り上がり</li>
+  <li><a href="add-point-one.html">0.1 を足していく</a> 0.1 を何回も足した値を，中まで見る</li>
+</ul>
+
+<h2>第3回 データの表現方法（14:00〜15:30）</h2>
+<ul class="pages">
+  <li><a href="char-code.html">文字の番号</a> 字を打つと，その字の番号とバイトが見える（第4回でも使います）</li>
+  <li><a href="draw-numbers.html">数で絵を描く</a> 16 × 16 のマスに描いた絵を数の表にする．CSV で保存する</li>
+  <li><a href="color.html">色は 3 つの数</a> 赤，緑，青の 3 つの数で色を作る．はがきの絵を 赤だけ で見る</li>
+  <li><a href="flipbook.html">動画はパラパラ</a> 絵を何枚か続けて見せる</li>
+  <li><a href="fax.html">ファクスの送り方</a> 白と黒の並びを 白が何個，黒が何個 で送る</li>
+</ul>
+
+<h2>第4回 バイナリデータとテキストデータ（15:40〜17:10）</h2>
+<ul class="pages">
+  <li><a href="file-viewer.html">ファイルの中身を見る</a> ファイルのバイトの並びを見る．文字として読む．文字を探す</li>
+  <li><a href="mojibake.html">文字化け</a> 同じバイトを別の文字の表で読む</li>
+  <li><a href="three-bytes.html">同じ 3 バイト</a> 3 つの数を，数，文字，色として読む</li>
+</ul>
+
+<div class="box">
+<h2>見本のファイル</h2>
+<p>「ファイルの中身を見る」のページでは，ボタンでこれらのファイルを開けます．ダウンロードして Excel やメモ帳で開くときは，下の名前を押してください．</p>
+<ul class="files">
+  <li><a href="files/seven-sample.csv" download="えがいた数字の見本.csv">えがいた数字の見本.csv</a>（16 × 16 のマスに描いた 7．「数で絵を描く」で保存するファイルと同じ形）</li>
+  <li><a href="files/postcode-utf8.csv" download="郵便番号_UTF-8.csv">郵便番号_UTF-8.csv</a>，<a href="files/postcode-utf8-bom.csv" download="郵便番号_UTF-8_BOM付き.csv">郵便番号_UTF-8_BOM付き.csv</a>，<a href="files/postcode-sjis.csv" download="郵便番号_Shift_JIS.csv">郵便番号_Shift_JIS.csv</a>（同じ中身を 3 通りの文字コードで）</li>
+  <li><a href="files/photo.png" download="写真の見本.png">写真の見本.png</a>，<a href="files/photo.jpg" download="写真の見本.jpg">写真の見本.jpg</a>（はがきの郵便番号の絵）</li>
+  <li><a href="files/document.docx" download="文書の見本.docx">文書の見本.docx</a>，<a href="files/document.txt" download="文書の見本.txt">文書の見本.txt</a>（同じ文を Word とテキストで）</li>
+</ul>
+</div>
+
+<div class="box">
+<h2>このページについて</h2>
+<ul>
+  <li>授業の講師が作ったページです．放送大学の公式のページではありません．</li>
+  <li>このページで選んだファイルや描いた絵は，お使いのパソコンの中だけで扱い，どこにも送りません．</li>
+  <li>Windows と Mac の Edge，Chrome，Safari で動くように作ってあります．</li>
+</ul>
+</div>
+</main>
+<footer>学習するコンピュータの基礎 体験ページ（2026 年度 第 2 学期）</footer>
+</body>
+</html>

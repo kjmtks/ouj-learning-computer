@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>色は 3 つの数｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第3回 データの表現方法</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>色は 3 つの数</h1>
+<div class="todo">
+  <p><b>すること:</b> 赤，緑，青の 3 つの数を変えて色を作ります．下では，はがきの絵の見え方を切り替えます．</p>
+  <p><b>見えるもの:</b> 画面の色は，赤，緑，青の光の強さ（どれも 0 から 255）の 3 つの数で決まります．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<div class="box">
+  <h2>3 つの数で色を作る</h2>
+  <p><b>予想:</b> 赤と緑を両方 255 にして，青を 0 にすると，何色になるでしょう．</p>
+  <div class="cl-top">
+    <div class="cl-swatch" id="swatch" role="img" aria-label="作った色"></div>
+    <div>
+      <p class="big mono" id="rgb-text"></p>
+      <p class="mono" id="hex-text"></p>
+    </div>
+  </div>
+  <div id="sliders"></div>
+  <p>見本:
+    <button type="button" class="preset" data-rgb="255,0,0">赤</button>
+    <button type="button" class="preset" data-rgb="0,255,0">緑</button>
+    <button type="button" class="preset" data-rgb="0,0,255">青</button>
+    <button type="button" class="preset" data-rgb="255,255,255">白</button>
+    <button type="button" class="preset" data-rgb="0,0,0">黒</button>
+    <button type="button" class="preset" data-rgb="128,128,128">灰</button>
+    <button type="button" class="preset" data-rgb="235,85,25">朱色</button>
+  </p>
+</div>
+
+<div class="box">
+  <h2>はがきの郵便番号の枠を，赤だけで見る</h2>
+  <p>
+    ペン:
+    <button type="button" class="inkpen" data-ink="25,25,25" aria-pressed="true"><span class="swatch" style="background:rgb(25,25,25)"></span>黒</button>
+    <button type="button" class="inkpen" data-ink="20,60,190" aria-pressed="false"><span class="swatch" style="background:rgb(20,60,190)"></span>青</button>
+    <button type="button" id="btn-sample">見本の番号を書く</button>
+    <button type="button" id="btn-erase">書いた字を消す</button>
+  </p>
+  <p class="note">枠の中をなぞると字が書けます．見本の番号は 760-0000（高松市のうち，ほかに番号が載っていない所）です．</p>
+  <canvas class="card" id="card" aria-label="はがきの郵便番号の枠"></canvas>
+  <p>見え方:
+    <button type="button" class="vmode" data-mode="rgb" aria-pressed="true">そのまま</button>
+    <button type="button" class="vmode" data-mode="r" aria-pressed="false">赤だけ</button>
+    <button type="button" class="vmode" data-mode="g" aria-pressed="false">緑だけ</button>
+    <button type="button" class="vmode" data-mode="b" aria-pressed="false">青だけ</button>
+  </p>
+  <p>
+    <label><input type="checkbox" id="chk-threshold">白と黒に分ける（128 以上を白に）</label>
+    <label><input type="checkbox" id="chk-mix">枠の色に黒を混ぜる</label>
+  </p>
+  <p class="message" id="card-msg" aria-live="polite"></p>
+</div>
+</main>
+<footer>このページで書いた字は，お使いのパソコンの中だけに置き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+
+  /* ---- 3 つの数で色を作る ---- */
+  var rgb = [235, 85, 25];
+  var NAMES = ['赤', '緑', '青'];
+  var sliders = [];
+  var boxes = [];
+  NAMES.forEach(function (name, k) {
+    var range = T.el('input', { type: 'range', min: '0', max: '255', step: '1', value: String(rgb[k]), 'aria-label': name + 'の数' });
+    var box = T.el('input', { type: 'text', inputmode: 'numeric', size: '3', value: String(rgb[k]), 'aria-label': name + 'の数' });
+    var minus = T.el('button', { type: 'button', text: '−16', 'aria-label': name + 'を 16 減らす' });
+    var plus = T.el('button', { type: 'button', text: '＋16', 'aria-label': name + 'を 16 増やす' });
+    range.addEventListener('input', function () { set(k, parseInt(range.value, 10)); });
+    box.addEventListener('change', function () {
+      var v = T.toInt(box.value);
+      set(k, v === null ? rgb[k] : T.clamp(v, 0, 255));
+    });
+    minus.addEventListener('click', function () { set(k, T.clamp(rgb[k] - 16, 0, 255)); });
+    plus.addEventListener('click', function () { set(k, T.clamp(rgb[k] + 16, 0, 255)); });
+    T.$('#sliders').appendChild(T.el('div', { class: 'cl-row' }, [T.el('span', { class: 'name', text: name }), minus, range, plus, box]));
+    sliders.push(range);
+    boxes.push(box);
+  });
+  function set(k, v) { rgb[k] = v; renderColor(); }
+  function renderColor() {
+    for (var k = 0; k < 3; k++) { sliders[k].value = String(rgb[k]); boxes[k].value = String(rgb[k]); }
+    var css = 'rgb(' + rgb.join(', ') + ')';
+    T.$('#swatch').style.backgroundColor = css;
+    T.$('#rgb-text').textContent = '赤 ' + rgb[0] + '，緑 ' + rgb[1] + '，青 ' + rgb[2];
+    T.$('#hex-text').textContent = '16 進で書くと #' + T.hex2(rgb[0]) + T.hex2(rgb[1]) + T.hex2(rgb[2]);
+  }
+  T.$$('.preset').forEach(function (b) {
+    b.addEventListener('click', function () {
+      rgb = b.getAttribute('data-rgb').split(',').map(function (x) { return parseInt(x, 10); });
+      renderColor();
+    });
+  });
+  renderColor();
+
+  /* ---- はがきの絵 ---- */
+  var W = 720, H = 280, S = 2;
+  var FRAME = [235, 85, 25];
+  var FRAME_MIX = [110, 40, 12];
+  var X0 = 59, BW = 72, BH = 104, BY = 110, STEP = 82;
+  var BOXES = [];
+  var i;
+  for (i = 0; i < 3; i++) BOXES.push({ x: X0 + i * STEP, y: BY });
+  for (i = 0; i < 4; i++) BOXES.push({ x: X0 + 3 * STEP + 38 + i * STEP, y: BY });
+
+  var view = T.$('#card');
+  view.width = W * S; view.height = H * S;
+  var vctx = view.getContext('2d');
+  var src = document.createElement('canvas');
+  src.width = W * S; src.height = H * S;
+  var sctx = src.getContext('2d');
+  var ink = document.createElement('canvas');
+  ink.width = W * S; ink.height = H * S;
+  var ictx = ink.getContext('2d');
+  ictx.setTransform(S, 0, 0, S, 0, 0);
+  ictx.lineCap = 'round';
+  ictx.lineJoin = 'round';
+  ictx.lineWidth = 7;
+
+  var inkColor = [25, 25, 25];
+  var mode = 'rgb';
+
+  function rgbCss(c) { return 'rgb(' + c.join(',') + ')'; }
+  function frameColor() { return T.$('#chk-mix').checked ? FRAME_MIX : FRAME; }
+
+  function drawFrames(ctx) {
+    var c = rgbCss(frameColor());
+    ctx.strokeStyle = c;
+    ctx.fillStyle = c;
+    ctx.lineWidth = 4;
+    ctx.font = 'bold 32px "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('郵便はがき', X0, 70);
+    BOXES.forEach(function (b) { ctx.strokeRect(b.x, b.y, BW, BH); });
+    var hx = X0 + 2 * STEP + BW;
+    ctx.beginPath();
+    ctx.moveTo(hx + 14, BY + BH / 2);
+    ctx.lineTo(hx + 34, BY + BH / 2);
+    ctx.stroke();
+  }
+
+  var pending = false;
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    window.requestAnimationFrame(function () { pending = false; compose(); });
+  }
+  function compose() {
+    sctx.setTransform(S, 0, 0, S, 0, 0);
+    sctx.fillStyle = '#fff';
+    sctx.fillRect(0, 0, W, H);
+    drawFrames(sctx);
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.drawImage(ink, 0, 0);
+    var th = T.$('#chk-threshold').checked;
+    var img = sctx.getImageData(0, 0, W * S, H * S);
+    var d = img.data;
+    if (mode !== 'rgb' || th) {
+      var ch = mode === 'r' ? 0 : (mode === 'g' ? 1 : (mode === 'b' ? 2 : -1));
+      for (var p = 0; p < d.length; p += 4) {
+        var v = ch >= 0 ? d[p + ch] : (d[p] + d[p + 1] + d[p + 2]) / 3;
+        if (th) v = v >= 128 ? 255 : 0;
+        d[p] = v; d[p + 1] = v; d[p + 2] = v;
+      }
+    }
+    vctx.putImageData(img, 0, 0);
+    describe();
+  }
+  function describe() {
+    var f = frameColor();
+    var MODE = {
+      rgb: 'そのまま: 赤，緑，青の 3 つの数のとおりに見ています．',
+      r: '赤だけ: どの点も，赤の数だけを明るさにして見ています（赤の数が 255 なら白，0 なら黒）．',
+      g: '緑だけ: どの点も，緑の数だけを明るさにして見ています．',
+      b: '青だけ: どの点も，青の数だけを明るさにして見ています．'
+    };
+    var s = MODE[mode];
+    if (T.$('#chk-threshold').checked) s += (mode === 'rgb' ? '3 つの数の平均が' : 'その数が') + ' 128 以上なら白，それより小さければ黒にしています．';
+    s += '枠の色は 赤 ' + f[0] + '，緑 ' + f[1] + '，青 ' + f[2] + '，ペンの色は 赤 ' + inkColor[0] + '，緑 ' + inkColor[1] + '，青 ' + inkColor[2] + ' です．';
+    T.$('#card-msg').textContent = s;
+  }
+
+  /* 手で書く */
+  var drawing = false;
+  var last = null;
+  function pos(ev) {
+    var r = view.getBoundingClientRect();
+    return { x: (ev.clientX - r.left) * W / r.width, y: (ev.clientY - r.top) * H / r.height };
+  }
+  function stroke(a, b) {
+    ictx.strokeStyle = rgbCss(inkColor);
+    ictx.beginPath();
+    ictx.moveTo(a.x, a.y);
+    ictx.lineTo(b.x, b.y);
+    ictx.stroke();
+  }
+  view.addEventListener('pointerdown', function (ev) {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    drawing = true;
+    last = pos(ev);
+    stroke(last, { x: last.x + 0.01, y: last.y });
+    try { view.setPointerCapture(ev.pointerId); } catch (e) { /* 古いブラウザ */ }
+    ev.preventDefault();
+    schedule();
+  });
+  view.addEventListener('pointermove', function (ev) {
+    if (!drawing) return;
+    var p = pos(ev);
+    stroke(last, p);
+    last = p;
+    schedule();
+  });
+  function up() { drawing = false; }
+  view.addEventListener('pointerup', up);
+  view.addEventListener('pointercancel', up);
+
+  /* 見本の番号 760-0000（手書きらしく少しずつずらす） */
+  var DIGITS = {
+    '7': [[[0.12, 0.14], [0.5, 0.11], [0.88, 0.12], [0.7, 0.42], [0.55, 0.68], [0.45, 0.92]]],
+    '6': [[[0.72, 0.08], [0.5, 0.22], [0.32, 0.45], [0.22, 0.68], [0.3, 0.88], [0.52, 0.95], [0.74, 0.84], [0.78, 0.64], [0.6, 0.5], [0.4, 0.52], [0.25, 0.66]]],
+    '0': [(function () {
+      var pts = [];
+      for (var k = 0; k <= 17; k++) {
+        var t = -Math.PI / 2 + 2 * Math.PI * k / 16;
+        pts.push([0.5 + 0.34 * Math.cos(t), 0.5 + 0.44 * Math.sin(t)]);
+      }
+      return pts;
+    })()]
+  };
+  function writeSample() {
+    var code = '7600000';
+    ictx.strokeStyle = rgbCss(inkColor);
+    for (var n = 0; n < code.length; n++) {
+      var rnd = T.rng(7600000 + n * 101);
+      var b = BOXES[n];
+      var sx = 0.92 + rnd() * 0.12;
+      var ox = (rnd() - 0.5) * 0.08;
+      var oy = (rnd() - 0.5) * 0.06;
+      DIGITS[code.charAt(n)].forEach(function (line) {
+        var pts = line.map(function (q) {
+          var u = 0.5 + (q[0] - 0.5) * sx + ox + (rnd() - 0.5) * 0.05;
+          var v = 0.5 + (q[1] - 0.5) * sx + oy + (rnd() - 0.5) * 0.05;
+          return { x: b.x + 12 + u * (BW - 24), y: b.y + 12 + v * (BH - 24) };
+        });
+        ictx.beginPath();
+        ictx.moveTo(pts[0].x, pts[0].y);
+        for (var k = 1; k < pts.length - 1; k++) {
+          var mx = (pts[k].x + pts[k + 1].x) / 2;
+          var my = (pts[k].y + pts[k + 1].y) / 2;
+          ictx.quadraticCurveTo(pts[k].x, pts[k].y, mx, my);
+        }
+        ictx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+        ictx.stroke();
+      });
+    }
+    schedule();
+  }
+
+  T.$('#btn-sample').addEventListener('click', writeSample);
+  T.$('#btn-erase').addEventListener('click', function () {
+    ictx.save();
+    ictx.setTransform(1, 0, 0, 1, 0, 0);
+    ictx.clearRect(0, 0, ink.width, ink.height);
+    ictx.restore();
+    schedule();
+  });
+  T.$$('.inkpen').forEach(function (b) {
+    b.addEventListener('click', function () {
+      inkColor = b.getAttribute('data-ink').split(',').map(function (x) { return parseInt(x, 10); });
+      T.$$('.inkpen').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      describe();
+    });
+  });
+  T.$$('.vmode').forEach(function (b) {
+    b.addEventListener('click', function () {
+      mode = b.getAttribute('data-mode');
+      T.$$('.vmode').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      schedule();
+    });
+  });
+  T.$('#chk-threshold').addEventListener('change', schedule);
+  T.$('#chk-mix').addEventListener('change', schedule);
+  compose();
+})();
+</script>
+</body>
+</html>

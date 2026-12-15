@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2 進そろばん｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第2回 数値データの表現方法</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>2 進そろばん</h1>
+<div class="todo">
+  <p><b>すること:</b> 桁を押すと，玉が 0 と 1 の間で動きます．玉がはりについた桁が 1 です．</p>
+  <p><b>見えるもの:</b> 下に，その並びが表す数が出ます．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<div class="ab-frame" id="ab-frame"></div>
+
+<p class="ab-result" aria-live="polite">
+  2 進: <b class="mono" id="ab-bin">00000000</b>
+  10 進: <b id="ab-dec">0</b>
+  <span id="ab-hex-wrap" hidden>16 進: <b class="mono" id="ab-hex">00</b></span>
+</p>
+<p id="ab-sum" class="message">どの桁も 0 です．</p>
+
+<div>
+  <button type="button" id="ab-clear">全部 0 に戻す</button>
+  <button type="button" id="ab-weights">重みを隠す</button>
+  <button type="button" id="ab-hexbtn">16 進も見る</button>
+</div>
+
+<div class="box">
+  <h2>作ってみる</h2>
+  <p>次の数を作ってください:
+    <button type="button" class="target" data-n="5">5</button>
+    <button type="button" class="target" data-n="7">7</button>
+    <button type="button" class="target" data-n="13">13</button>
+    <button type="button" class="target" data-n="100">100</button>
+  </p>
+  <p class="message" id="ab-goal" aria-live="polite">数のボタンを押すと，その数が目標になります．</p>
+  <p><b>予想:</b> 8 本の桁で作れるいちばん大きな数はいくつでしょう（8，100，255，256 のどれか）．予想してから，8 本全部を 1 にしてみてください．</p>
+</div>
+
+<div class="box" id="hex-box" hidden>
+  <h2>16 進</h2>
+  <p>2 進の 4 桁ずつを 1 文字にまとめます．4 桁で 0 から 15 まで表せるので，10 から 15 は A から F の文字で書きます（10 は A，11 は B，12 は C，13 は D，14 は E，15 は F）．</p>
+  <p id="hex-detail" class="big mono"></p>
+</div>
+</main>
+<footer>このページで扱うものは，お使いのパソコンの中だけで動き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+  var W = [128, 64, 32, 16, 8, 4, 2, 1];
+  var bits = [0, 0, 0, 0, 0, 0, 0, 0];
+  var showWeights = true;
+  var showHex = false;
+  var goal = null;
+  var frame = T.$('#ab-frame');
+  var rods = [];
+  var weightEls = [];
+  var digitEls = [];
+
+  W.forEach(function (w, i) {
+    var col = T.el('div', { class: 'ab-col' });
+    var we = T.el('div', { class: 'ab-weight', text: String(w) });
+    var rod = T.el('button', { type: 'button', class: 'ab-rod', 'aria-pressed': 'false', 'aria-label': '重み ' + w + ' の桁' }, [
+      T.el('span', { class: 'ab-beam' }),
+      T.el('span', { class: 'ab-bead' })
+    ]);
+    var dg = T.el('div', { class: 'ab-digit', text: '0' });
+    rod.addEventListener('click', function () { bits[i] = 1 - bits[i]; render(); });
+    col.appendChild(we); col.appendChild(rod); col.appendChild(dg);
+    frame.appendChild(col);
+    rods.push(rod); weightEls.push(we); digitEls.push(dg);
+  });
+
+  function value() {
+    var v = 0;
+    for (var i = 0; i < 8; i++) v += bits[i] * W[i];
+    return v;
+  }
+
+  function render() {
+    var v = value();
+    for (var i = 0; i < 8; i++) {
+      rods[i].setAttribute('aria-pressed', bits[i] ? 'true' : 'false');
+      digitEls[i].textContent = String(bits[i]);
+      weightEls[i].style.visibility = showWeights ? 'visible' : 'hidden';
+    }
+    T.$('#ab-bin').textContent = bits.join('');
+    T.$('#ab-dec').textContent = String(v);
+    T.$('#ab-hex').textContent = T.hex2(v);
+    var parts = [];
+    for (i = 0; i < 8; i++) if (bits[i]) parts.push(String(W[i]));
+    T.$('#ab-sum').textContent = parts.length === 0
+      ? 'どの桁も 0 です．'
+      : (showWeights ? '1 の桁の重みを足すと ' + parts.join(' ＋ ') + ' ＝ ' + v + ' です．' : 'この並びが表す数は ' + v + ' です．');
+    var hi = (bits[0] << 3) | (bits[1] << 2) | (bits[2] << 1) | bits[3];
+    var lo = (bits[4] << 3) | (bits[5] << 2) | (bits[6] << 1) | bits[7];
+    T.$('#hex-detail').textContent = bits.slice(0, 4).join('') + ' → ' + hi.toString(16).toUpperCase() + '，'
+      + bits.slice(4).join('') + ' → ' + lo.toString(16).toUpperCase() + '．16 進で ' + T.hex2(v);
+    if (goal !== null) {
+      T.$('#ab-goal').textContent = v === goal
+        ? goal + ' ができました．'
+        : '目標は ' + goal + ' です．いまは ' + v + ' です．';
+      T.$('#ab-goal').className = v === goal ? 'message ok' : 'message';
+    }
+  }
+
+  T.$('#ab-clear').addEventListener('click', function () { bits = [0, 0, 0, 0, 0, 0, 0, 0]; render(); });
+  T.$('#ab-weights').addEventListener('click', function () {
+    showWeights = !showWeights;
+    this.textContent = showWeights ? '重みを隠す' : '重みを見る';
+    render();
+  });
+  T.$('#ab-hexbtn').addEventListener('click', function () {
+    showHex = !showHex;
+    this.textContent = showHex ? '16 進を隠す' : '16 進も見る';
+    T.$('#ab-hex-wrap').hidden = !showHex;
+    T.$('#hex-box').hidden = !showHex;
+  });
+  T.$$('.target').forEach(function (b) {
+    b.addEventListener('click', function () { goal = parseInt(b.getAttribute('data-n'), 10); render(); });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

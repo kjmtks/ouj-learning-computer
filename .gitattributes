@@ -1,0 +1,3 @@
+# docs/files の見本は，ファイルのバイトそのものが教材（CSV と TXT の改行は CR LF）．
+# git に改行を変えさせない（Windows の git の既定 core.autocrlf=true でも，公開されるバイトが変わらないように）．
+docs/files/** -text

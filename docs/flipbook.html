@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>動画はパラパラ｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第3回 データの表現方法</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>動画はパラパラ</h1>
+<div class="todo">
+  <p><b>すること:</b> 「動かす」を押します．こまを選んで描き直すこともできます．</p>
+  <p><b>見えるもの:</b> 何枚かの絵（こま）を続けて見せると，動いて見えます．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<p>
+  <button type="button" class="primary" id="btn-play">動かす</button>
+  速さ:
+  <button type="button" class="speed" data-fps="1">1 秒に 1 枚</button>
+  <button type="button" class="speed" data-fps="4" aria-pressed="true">1 秒に 4 枚</button>
+  <button type="button" class="speed" data-fps="10">1 秒に 10 枚</button>
+</p>
+
+<div class="dn-layout">
+  <section>
+    <h2 id="stage-title">見ているこま: 1 枚目</h2>
+    <div id="stage"></div>
+    <p class="dn-tools">塗る色:
+      <button type="button" class="pen" data-v="0" aria-pressed="true"><span class="swatch" style="background:#000"></span>黒</button>
+      <button type="button" class="pen" data-v="255" aria-pressed="false"><span class="swatch" style="background:#fff"></span>白</button>
+    </p>
+  </section>
+  <section>
+    <h2>こま</h2>
+    <div class="fb-thumbs" id="thumbs"></div>
+    <p>
+      <button type="button" id="btn-add">こまを足す（今のこまを写す）</button>
+      <button type="button" id="btn-del">今のこまを消す</button>
+      <button type="button" id="btn-reset">見本に戻す</button>
+    </p>
+    <p class="message" id="count-msg" aria-live="polite"></p>
+  </section>
+</div>
+<p class="note">テレビや動画では，ふつう 1 秒に 30 枚ほどの絵を続けて見せています．</p>
+</main>
+<footer>このページで描いた絵は，お使いのパソコンの中だけに置き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+  var SIZE = 16;
+  var MAX_FRAMES = 12;
+  var base = T.patternValues(T.SEVEN);
+
+  function shifted(dx) {
+    var out = [];
+    for (var y = 0; y < SIZE; y++) {
+      for (var x = 0; x < SIZE; x++) {
+        var sx = x - dx;
+        out.push(sx < 0 || sx >= SIZE ? 255 : base[y * SIZE + sx]);
+      }
+    }
+    return out;
+  }
+  function sample() { return [-2, -1, 0, 1, 2, 1, 0, -1].map(shifted); }
+
+  var frames = sample();
+  var current = 0;
+  var pen = 0;
+  var fps = 4;
+  var timer = null;
+
+  var stage = new T.Grid(T.$('#stage'), {
+    size: SIZE, values: frames[0], editable: true, label: 'こまの絵',
+    pen: function () { return pen; },
+    onChange: function (v) { frames[current] = v.slice(); renderThumbs(); }
+  });
+
+  function renderThumbs() {
+    var box = T.clear(T.$('#thumbs'));
+    frames.forEach(function (f, i) {
+      var b = T.el('button', { type: 'button', class: 'fb-thumb', 'aria-pressed': i === current ? 'true' : 'false', 'aria-label': (i + 1) + ' 枚目' });
+      var g = new T.Grid(b, { size: SIZE, values: f, label: (i + 1) + ' 枚目' });
+      g.el.style.width = '6rem';
+      b.appendChild(T.el('div', { text: (i + 1) + ' 枚目' }));
+      b.addEventListener('click', function () { stop(); select(i); });
+      box.appendChild(b);
+    });
+    var n = frames.length;
+    T.$('#count-msg').textContent = 'こまは ' + n + ' 枚．1 枚が 256 個の数なので，全部で ' + n + ' × 256 ＝ ' + T.fmt(n * 256) + ' 個の数です．';
+    T.$('#btn-add').disabled = n >= MAX_FRAMES;
+    T.$('#btn-del').disabled = n <= 1;
+  }
+  function select(i) {
+    current = i;
+    stage.setValues(frames[i]);
+    T.$('#stage-title').textContent = '見ているこま: ' + (i + 1) + ' 枚目';
+    T.$$('.fb-thumb').forEach(function (b, k) { b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+  }
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    T.$('#btn-play').textContent = '動かす';
+  }
+  function play() {
+    stop();
+    T.$('#btn-play').textContent = '止める';
+    timer = setInterval(function () { select((current + 1) % frames.length); }, 1000 / fps);
+  }
+
+  T.$('#btn-play').addEventListener('click', function () { if (timer) stop(); else play(); });
+  T.$$('.speed').forEach(function (b) {
+    b.addEventListener('click', function () {
+      fps = parseInt(b.getAttribute('data-fps'), 10);
+      T.$$('.speed').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      if (timer) play();
+    });
+  });
+  T.$$('.pen').forEach(function (b) {
+    b.addEventListener('click', function () {
+      pen = parseInt(b.getAttribute('data-v'), 10);
+      T.$$('.pen').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+    });
+  });
+  T.$('#btn-add').addEventListener('click', function () {
+    if (frames.length >= MAX_FRAMES) return;
+    stop();
+    frames.splice(current + 1, 0, frames[current].slice());
+    renderThumbs();
+    select(current + 1);
+  });
+  T.$('#btn-del').addEventListener('click', function () {
+    if (frames.length <= 1) return;
+    stop();
+    frames.splice(current, 1);
+    renderThumbs();
+    select(Math.min(current, frames.length - 1));
+  });
+  T.$('#btn-reset').addEventListener('click', function () {
+    stop();
+    frames = sample();
+    renderThumbs();
+    select(0);
+  });
+
+  renderThumbs();
+  select(0);
+})();
+</script>
+</body>
+</html>

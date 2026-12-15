@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文字の番号｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第3回・第4回</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>文字の番号</h1>
+<div class="todo">
+  <p><b>すること:</b> 下の枠に字を打ちます（何文字でも）．</p>
+  <p><b>見えるもの:</b> 1 字ずつ，文字の番号と，ファイルに書くときのバイトの並びが出ます．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<p>
+  <label>字を打つ <input type="text" id="cc-input" value="7あ" size="16"></label>
+</p>
+<p>見本:
+  <button type="button" class="cc-sample">7</button>
+  <button type="button" class="cc-sample">あ</button>
+  <button type="button" class="cc-sample">A</button>
+  <button type="button" class="cc-sample">香川</button>
+  <button type="button" class="cc-sample">７</button>
+</p>
+
+<div class="scroll-x">
+<table class="plain" id="cc-table">
+  <tr><th>字</th><th>文字の番号（10 進）</th><th>番号（16 進）</th><th>UTF-8 で書くと</th><th>Shift_JIS で書くと</th></tr>
+</table>
+</div>
+<p class="message" id="cc-msg" aria-live="polite"></p>
+
+<p>
+  <button type="button" id="cc-hex">バイトを 16 進で見る</button>
+</p>
+<p class="note">文字の番号は，世界の文字に番号を振った表（Unicode）の番号です．Excel の =UNICODE("あ") と同じ数が出ます．UTF-8 と Shift_JIS は，その字をファイルに書くときのバイト（0 から 255 の数）の並べ方の約束で，同じ字でも約束が違うとバイトが変わります．</p>
+</main>
+<footer>このページで扱うものは，お使いのパソコンの中だけで動き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+  var hex = false;
+  var MAX = 20;
+  var input = T.$('#cc-input');
+  var table = T.$('#cc-table');
+
+  function render() {
+    while (table.rows.length > 1) table.deleteRow(1);
+    var chars = Array.from(input.value);
+    var shown = chars.slice(0, MAX);
+    shown.forEach(function (ch) {
+      var cp = ch.codePointAt(0);
+      var u8 = T.utf8Encode(ch);
+      var sj = T.sjisEncode(ch);
+      var label = ch === ' ' ? '（空白）' : (ch === String.fromCharCode(0x3000) ? '（全角の空白）' : ch);
+      table.appendChild(T.el('tr', null, [
+        T.el('td', { class: 'big', text: label }),
+        T.el('td', { class: 'big', text: String(cp) }),
+        T.el('td', { class: 'mono', text: 'U+' + cp.toString(16).toUpperCase() }),
+        T.el('td', { class: 'mono', text: T.byteText(u8, hex) + '（' + u8.length + ' バイト）' }),
+        T.el('td', { class: 'mono', text: sj.missing.length ? 'Shift_JIS にない字' : T.byteText(sj.bytes, hex) + '（' + sj.bytes.length + ' バイト）' })
+      ]));
+    });
+    var msg = '';
+    if (chars.length === 0) msg = '枠に字を打ってください．';
+    else if (chars.length > MAX) msg = '最初の ' + MAX + ' 字だけ見せています．';
+    if (!msg) {
+      // 全角の英数字（７ など）は，半角の字とは別の字であることを添える
+      var wide = shown.filter(function (ch) { var c = ch.codePointAt(0); return c >= 0xFF01 && c <= 0xFF5E; })[0];
+      if (wide) {
+        var half = String.fromCharCode(wide.codePointAt(0) - 0xFEE0);
+        msg = '「' + wide + '」は全角の字です．半角の「' + half + '」（番号 ' + half.charCodeAt(0) + '）とは別の字で，番号もバイトも違います．';
+      }
+    }
+    T.$('#cc-msg').textContent = msg;
+  }
+
+  input.addEventListener('input', render);
+  T.$$('.cc-sample').forEach(function (b) {
+    b.addEventListener('click', function () { input.value = b.textContent; render(); });
+  });
+  T.$('#cc-hex').addEventListener('click', function () {
+    hex = !hex;
+    this.textContent = hex ? 'バイトを 10 進で見る' : 'バイトを 16 進で見る';
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

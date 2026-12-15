@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0.1 を足していく｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第2回 数値データの表現方法</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>0.1 を足していく</h1>
+<div class="todo">
+  <p><b>すること:</b> 足す回数のボタンを押します．</p>
+  <p><b>見えるもの:</b> 0 から始めて 0.1 をその回数だけ足した値が，丸めずに出ます．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<p>
+  <button type="button" class="times" data-n="3">3 回</button>
+  <button type="button" class="times" data-n="10">10 回</button>
+  <button type="button" class="times" data-n="100">100 回</button>
+  <button type="button" class="times" data-n="1000">1000 回</button>
+  <label>回数を打つ <input type="text" id="times-input" inputmode="numeric" size="6" value=""></label>
+  <button type="button" id="times-go">足す</button>
+</p>
+
+<table class="plain left">
+  <tr><th>足した回数</th><td class="big" id="r-n">-</td></tr>
+  <tr><th>ぴったりなら</th><td class="big" id="r-exact">-</td></tr>
+  <tr><th>ブラウザの計算の結果</th><td class="big mono" id="r-raw">-</td></tr>
+  <tr><th>小数点以下 2 桁に丸めて見せると</th><td class="big mono" id="r-round">-</td></tr>
+  <tr><th>ぴったりの値と等しいか</th><td class="big" id="r-eq">-</td></tr>
+</table>
+
+<details>
+  <summary>1 回ずつの値（10 回まで）</summary>
+  <table class="plain" id="steps">
+    <tr><th>回数</th><th>計算の結果</th></tr>
+  </table>
+</details>
+
+<div class="box">
+  <h2>0.1 ＋ 0.2</h2>
+  <p><button type="button" id="btn-012">0.1 ＋ 0.2 を計算する</button> <span class="big mono" id="r-012"></span></p>
+</div>
+
+<p class="note">Excel でも中では同じように少しずれた値を持っています．Excel は細かいずれを丸めて見せ，比べるときにも丸めるので，10 回足すと 1 と表示され，1 と等しいかを調べると TRUE（等しい）になります．1000 回足すと，Excel でも 100 とは等しくない（FALSE）と出ます（演習ブックの 2-2）．</p>
+</main>
+<footer>このページで扱うものは，お使いのパソコンの中だけで動き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+
+  function run(n) {
+    var s = 0;
+    for (var i = 0; i < n; i++) s += 0.1;
+    var exact = n / 10;
+    T.$('#r-n').textContent = T.fmt(n) + ' 回';
+    T.$('#r-exact').textContent = T.fmt(exact);
+    T.$('#r-raw').textContent = String(s);
+    T.$('#r-round').textContent = s.toFixed(2);
+    T.$('#r-eq').textContent = s === exact ? '等しい' : '等しくない（' + (s < exact ? '少し小さい' : '少し大きい') + '）';
+  }
+
+  var tbl = T.$('#steps');
+  var s = 0;
+  for (var i = 1; i <= 10; i++) {
+    s += 0.1;
+    tbl.appendChild(T.el('tr', null, [T.el('td', { text: i }), T.el('td', { class: 'mono', text: String(s) })]));
+  }
+
+  T.$$('.times').forEach(function (b) {
+    b.addEventListener('click', function () { run(parseInt(b.getAttribute('data-n'), 10)); });
+  });
+  T.$('#times-go').addEventListener('click', function () {
+    var n = T.toInt(T.$('#times-input').value);
+    if (n === null || n < 1 || n > 10000000) { T.$('#r-n').textContent = '1 から 10000000 までの整数を打ってください'; return; }
+    run(n);
+  });
+  T.$('#btn-012').addEventListener('click', function () { T.$('#r-012').textContent = String(0.1 + 0.2); });
+})();
+</script>
+</body>
+</html>

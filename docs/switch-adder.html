@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スイッチで足し算｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第2回 数値データの表現方法</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>スイッチで足し算</h1>
+<div class="todo">
+  <p><b>すること:</b> スイッチを押して 0 と 1 を切り替えます．</p>
+  <p><b>見えるもの:</b> 2 進の足し算の答えと，繰り上がりが出ます．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<div class="box">
+<h2>1 桁の足し算</h2>
+<div class="sw-row">
+  <div class="sw"><div class="label">A</div><button type="button" class="sw-btn" id="a0">0</button></div>
+  <div class="sw-op">＋</div>
+  <div class="sw"><div class="label">B</div><button type="button" class="sw-btn" id="b0">0</button></div>
+</div>
+<table class="plain sw-result">
+  <tr><th>合計（A ＋ B を 10 進で）</th><td class="val" id="s1-sum">0</td></tr>
+  <tr><th>繰り上がり（合計が 2 以上なら 1）</th><td class="val" id="s1-carry">0</td></tr>
+  <tr><th>その桁（合計が 2 以上なら 合計 − 2）</th><td class="val" id="s1-digit">0</td></tr>
+</table>
+<p class="message" id="s1-msg" aria-live="polite"></p>
+<details>
+  <summary>4 通りの表</summary>
+  <table class="plain" id="s1-table">
+    <tr><th>A</th><th>B</th><th>合計</th><th>繰り上がり</th><th>その桁</th><th>2 進の答え</th></tr>
+  </table>
+</details>
+</div>
+
+<div class="box">
+<h2>2 桁の足し算（1 の位の繰り上がりを 2 の位へ）</h2>
+<table class="plain sw-result">
+  <tr><th></th><th>2 の位</th><th>1 の位</th></tr>
+  <tr><th>A</th><td><button type="button" class="sw-btn" id="a21">0</button></td><td><button type="button" class="sw-btn" id="a20">0</button></td></tr>
+  <tr><th>B</th><td><button type="button" class="sw-btn" id="b21">0</button></td><td><button type="button" class="sw-btn" id="b20">0</button></td></tr>
+  <tr><th>下の位からの繰り上がり</th><td class="val" id="c-in1">0</td><td class="val">0</td></tr>
+  <tr><th>合計</th><td class="val" id="sum1">0</td><td class="val" id="sum0">0</td></tr>
+  <tr><th>上の位への繰り上がり（合計が 2 以上なら 1）</th><td class="val" id="carry1">0</td><td class="val" id="carry0">0</td></tr>
+  <tr><th>その桁</th><td class="val" id="digit1">0</td><td class="val" id="digit0">0</td></tr>
+</table>
+<p class="message" id="s2-msg" aria-live="polite"></p>
+</div>
+
+<p class="note">繰り上がりは「合計が 2 以上かどうか」という判断で決まります．比べる境目の 2 を しきい値 と呼びます．</p>
+</main>
+<footer>このページで扱うものは，お使いのパソコンの中だけで動き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+  var s = { a0: 0, b0: 0, a21: 0, a20: 0, b21: 0, b20: 0 };
+
+  function carry(sum) { return sum >= 2 ? 1 : 0; }
+  function digit(sum) { return sum >= 2 ? sum - 2 : sum; }
+
+  var table = T.$('#s1-table');
+  var rows = [];
+  [[0, 0], [0, 1], [1, 0], [1, 1]].forEach(function (p) {
+    var sum = p[0] + p[1];
+    var tr = T.el('tr', null, [
+      T.el('td', { text: p[0] }), T.el('td', { text: p[1] }), T.el('td', { text: sum }),
+      T.el('td', { text: carry(sum) }), T.el('td', { text: digit(sum) }),
+      T.el('td', { class: 'mono', text: String(carry(sum)) + String(digit(sum)) })
+    ]);
+    table.appendChild(tr);
+    rows.push(tr);
+  });
+
+  function render() {
+    Object.keys(s).forEach(function (k) {
+      var b = T.$('#' + k);
+      b.textContent = String(s[k]);
+      b.setAttribute('aria-pressed', s[k] ? 'true' : 'false');
+    });
+    var sum = s.a0 + s.b0;
+    T.$('#s1-sum').textContent = sum;
+    T.$('#s1-carry').textContent = carry(sum);
+    T.$('#s1-digit').textContent = digit(sum);
+    T.$('#s1-msg').textContent = '2 進で ' + s.a0 + ' ＋ ' + s.b0 + ' ＝ ' + (carry(sum) ? '10' : String(digit(sum)))
+      + (carry(sum) ? '（合計 2 は 2 進で 10．繰り上がりが 1，その桁が 0）' : '');
+    rows.forEach(function (tr, i) { tr.className = i === s.a0 * 2 + s.b0 ? 'current' : ''; });
+
+    var sum0 = s.a20 + s.b20;
+    var c0 = carry(sum0);
+    var d0 = digit(sum0);
+    var sum1 = s.a21 + s.b21 + c0;
+    var c1 = carry(sum1);
+    var d1 = digit(sum1);
+    T.$('#sum0').textContent = sum0;
+    T.$('#carry0').textContent = c0;
+    T.$('#digit0').textContent = d0;
+    T.$('#c-in1').textContent = c0;
+    T.$('#sum1').textContent = sum1;
+    T.$('#carry1').textContent = c1;
+    T.$('#digit1').textContent = d1;
+    var A = s.a21 * 2 + s.a20;
+    var B = s.b21 * 2 + s.b20;
+    var ans = String(c1) + String(d1) + String(d0);
+    T.$('#s2-msg').textContent = '2 進で ' + s.a21 + s.a20 + ' ＋ ' + s.b21 + s.b20 + ' ＝ ' + ans
+      + '．10 進で確かめると ' + A + ' ＋ ' + B + ' ＝ ' + (A + B) + '，答えの ' + ans + ' は 4 × ' + c1 + ' ＋ 2 × ' + d1 + ' ＋ 1 × ' + d0 + ' ＝ ' + (c1 * 4 + d1 * 2 + d0) + '．';
+  }
+
+  Object.keys(s).forEach(function (k) {
+    T.$('#' + k).addEventListener('click', function () { s[k] = 1 - s[k]; render(); });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

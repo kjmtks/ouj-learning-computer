@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数で絵を描く｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第3回 データの表現方法</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>数で絵を描く</h1>
+<div class="todo">
+  <p><b>すること:</b> 色を選んで，マスを押すかなぞって，数字の 7 を描きます．描けたら「CSV で保存」を押します．</p>
+  <p><b>見えるもの:</b> 絵が 256 個の数（0 は黒，128 は灰，255 は白）の表になります．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<div class="dn-tools">
+  塗る色:
+  <button type="button" class="pen" data-v="0"><span class="swatch" style="background:#000"></span>黒 0</button>
+  <button type="button" class="pen" data-v="128"><span class="swatch" style="background:#808080"></span>灰 128</button>
+  <button type="button" class="pen" data-v="255"><span class="swatch" style="background:#fff"></span>白 255</button>
+</div>
+<div class="dn-tools">
+  <button type="button" id="btn-numbers">マスに数を出す</button>
+  <button type="button" id="btn-sample">見本の 7 を出す</button>
+  <button type="button" id="btn-clear">全部白にする</button>
+</div>
+
+<div class="dn-layout">
+  <section>
+    <h2>描く</h2>
+    <div id="draw-grid"></div>
+    <p class="note">マスを 1 つずつ押しても描けます．</p>
+  </section>
+  <section>
+    <h2>数の表</h2>
+    <p>この絵は <b id="count">256</b> 個の数でできています．</p>
+    <pre class="dn-csv mono" id="csv-text"></pre>
+    <p><button type="button" class="primary" id="btn-save">CSV で保存</button></p>
+    <p class="message" id="save-msg" aria-live="polite">保存すると，ファイル「えがいた数字.csv」が「ダウンロード」のフォルダに入ります．第4回で使います．</p>
+  </section>
+</div>
+
+<div class="box">
+  <h2>画像の計算</h2>
+  <p>描いた絵の数に計算をすると，絵が変わります．</p>
+  <div class="dn-ops">
+    <button type="button" class="op" data-op="none" aria-pressed="true">そのまま</button>
+    <button type="button" class="op" data-op="invert" aria-pressed="false">反転</button>
+    <button type="button" class="op" data-op="bright" aria-pressed="false">明るく</button>
+    <button type="button" class="op" data-op="blur" aria-pressed="false">ぼかし</button>
+    <button type="button" class="op" data-op="coarse" aria-pressed="false">マスを粗く</button>
+    <button type="button" class="op" data-op="bw" aria-pressed="false">白と黒だけ</button>
+  </div>
+  <p class="message" id="op-msg" aria-live="polite">計算をしないときの絵です．</p>
+  <div id="result-grid"></div>
+</div>
+</main>
+<footer>このページで描いた絵は，お使いのパソコンの中だけに置き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+  var KEY = 'taiken.drawing';
+  var SIZE = 16;
+  var pen = 0;
+  var op = 'none';
+  var showNumbers = false;
+
+  var saved = T.load(KEY);
+  var start = null;
+  if (saved) {
+    var parts = saved.split(',').map(function (x) { return parseInt(x, 10); });
+    if (parts.length === SIZE * SIZE && parts.every(function (x) { return x === 0 || x === 128 || x === 255; })) start = parts;
+  }
+  if (!start) { start = []; for (var i = 0; i < SIZE * SIZE; i++) start.push(255); }
+
+  var draw = new T.Grid(T.$('#draw-grid'), {
+    size: SIZE, values: start, editable: true, label: '絵を描くマス目',
+    pen: function () { return pen; },
+    onChange: changed
+  });
+  var result = new T.Grid(T.$('#result-grid'), { size: SIZE, values: start, small: true, label: '計算した絵' });
+
+  function changed() {
+    T.save(KEY, draw.values.join(','));
+    renderTable();
+    renderResult();
+  }
+  function renderTable() {
+    T.$('#csv-text').textContent = T.gridCsv(draw.values, SIZE).replace(/\r\n/g, '\n');
+    T.$('#count').textContent = String(draw.values.length);
+  }
+
+  var OPS = {
+    none: { msg: '計算をしないときの絵です．', f: function (v) { return v.slice(); } },
+    invert: { msg: '反転: どのマスも 255 − 明るさ にしました．黒と白が入れ替わります．', f: function (v) { return v.map(function (x) { return 255 - x; }); } },
+    bright: { msg: '明るく: どのマスにも 80 を足しました（255 を超えたら 255）．', f: function (v) { return v.map(function (x) { return Math.min(255, x + 80); }); } },
+    blur: { msg: 'ぼかし: どのマスも，自分と周りの 8 マスの合わせて 9 個の数の平均にしました（外は白 255 とみなす）．', f: blur },
+    coarse: { msg: 'マスを粗く: 縦 2 × 横 2 の 4 マスを，その 4 個の数の平均でそろえました．', f: coarse },
+    bw: { msg: '白と黒だけ: 128 以上は白 255，128 より小さいと黒 0 にしました．', f: function (v) { return v.map(function (x) { return x >= 128 ? 255 : 0; }); } }
+  };
+  function blur(v) {
+    var out = [];
+    for (var y = 0; y < SIZE; y++) {
+      for (var x = 0; x < SIZE; x++) {
+        var sum = 0;
+        for (var dy = -1; dy <= 1; dy++) {
+          for (var dx = -1; dx <= 1; dx++) {
+            var yy = y + dy;
+            var xx = x + dx;
+            sum += (yy < 0 || yy >= SIZE || xx < 0 || xx >= SIZE) ? 255 : v[yy * SIZE + xx];
+          }
+        }
+        out.push(Math.round(sum / 9));
+      }
+    }
+    return out;
+  }
+  function coarse(v) {
+    var out = v.slice();
+    for (var y = 0; y < SIZE; y += 2) {
+      for (var x = 0; x < SIZE; x += 2) {
+        var idx = [y * SIZE + x, y * SIZE + x + 1, (y + 1) * SIZE + x, (y + 1) * SIZE + x + 1];
+        var m = Math.round((v[idx[0]] + v[idx[1]] + v[idx[2]] + v[idx[3]]) / 4);
+        idx.forEach(function (k) { out[k] = m; });
+      }
+    }
+    return out;
+  }
+  function renderResult() {
+    result.setValues(OPS[op].f(draw.values));
+  }
+
+  T.$$('.pen').forEach(function (b) {
+    b.addEventListener('click', function () {
+      pen = parseInt(b.getAttribute('data-v'), 10);
+      T.$$('.pen').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+    });
+    b.setAttribute('aria-pressed', parseInt(b.getAttribute('data-v'), 10) === pen ? 'true' : 'false');
+  });
+  T.$$('.op').forEach(function (b) {
+    b.addEventListener('click', function () {
+      op = b.getAttribute('data-op');
+      T.$$('.op').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      T.$('#op-msg').textContent = OPS[op].msg;
+      renderResult();
+    });
+  });
+  T.$('#btn-numbers').addEventListener('click', function () {
+    showNumbers = !showNumbers;
+    this.textContent = showNumbers ? 'マスの数を隠す' : 'マスに数を出す';
+    draw.setNumbers(showNumbers);
+    result.setNumbers(showNumbers);
+  });
+  T.$('#btn-sample').addEventListener('click', function () {
+    draw.setValues(T.patternValues(T.SEVEN));
+    changed();
+  });
+  T.$('#btn-clear').addEventListener('click', function () {
+    var w = [];
+    for (var i = 0; i < SIZE * SIZE; i++) w.push(255);
+    draw.setValues(w);
+    changed();
+  });
+  T.$('#btn-save').addEventListener('click', function () {
+    T.download('えがいた数字.csv', T.gridCsv(draw.values, SIZE), 'text/csv');
+    T.$('#save-msg').textContent = '「えがいた数字.csv」を保存しました．「ダウンロード」のフォルダに入っています（同じ名前のファイルがあると，名前の後ろに (1) などが付きます）．';
+  });
+
+  renderTable();
+  renderResult();
+})();
+</script>
+</body>
+</html>

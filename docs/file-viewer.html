@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ファイルの中身を見る｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+<script src="js/samples.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第4回 バイナリデータとテキストデータ</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>ファイルの中身を見る</h1>
+<div class="todo">
+  <p><b>すること:</b> 見本のボタンを押すか，「ファイルを選ぶ」で自分のファイルを選びます．</p>
+  <p><b>見えるもの:</b> ファイルの中のバイト（0 から 255 の数）の並びと，それを文字として読んだものが出ます．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<div class="box">
+  <h2>ファイルを開く</h2>
+  <p>
+    <label class="button primary fv-pick">ファイルを選ぶ<input type="file" id="fv-file" class="visually-hidden"></label>
+    <span class="note">選んだファイルは，このパソコンの中で読むだけで，どこにも送りません．</span>
+  </p>
+  <p class="fv-samples" id="fv-samples">見本: </p>
+</div>
+
+<p class="message" id="fv-status" aria-live="polite">まだファイルを開いていません．</p>
+
+<div id="fv-result" hidden>
+  <h2 id="fv-name"></h2>
+  <p class="message" id="fv-kind"></p>
+
+  <h3>バイトの並び</h3>
+  <p>
+    <button type="button" id="fv-hex">16 進で見る</button>
+    <button type="button" id="fv-more">もっと見る</button>
+    <span class="note" id="fv-shown"></span>
+  </p>
+  <div class="fv-bytes" id="fv-bytes"></div>
+
+  <h3>文字として読む</h3>
+  <p>文字の表:
+    <button type="button" class="fv-enc" data-enc="utf-8" aria-pressed="true">UTF-8 で読む</button>
+    <button type="button" class="fv-enc" data-enc="shift_jis" aria-pressed="false">Shift_JIS で読む</button>
+  </p>
+  <pre class="fv-text" id="fv-text"></pre>
+  <p class="note" id="fv-text-note"></p>
+
+  <h3>字を探す</h3>
+  <p>
+    <label>探す字 <input type="text" id="fv-search" value="7" size="6"></label>
+    <button type="button" id="fv-search-btn">探す</button>
+  </p>
+  <p class="message" id="fv-found" aria-live="polite"></p>
+</div>
+
+<details>
+  <summary>ファイルの先頭の印</summary>
+  <table class="plain left">
+    <tr><th>種類</th><th>先頭のバイト</th></tr>
+    <tr><td>PNG の画像</td><td class="mono">137 80 78 71 13 10 26 10</td></tr>
+    <tr><td>JPEG の画像（写真）</td><td class="mono">255 216 255</td></tr>
+    <tr><td>ZIP の形（Word や Excel のファイルも）</td><td class="mono">80 75 3 4</td></tr>
+    <tr><td>PDF の文書</td><td class="mono">37 80 68 70</td></tr>
+    <tr><td>UTF-8 のテキストの印（BOM）</td><td class="mono">239 187 191</td></tr>
+  </table>
+  <p>テキストのファイル（.txt や .csv）には，ふつう印がありません．中身は文字の番号の並びです．</p>
+</details>
+</main>
+<footer>このページで開いたファイルは，お使いのパソコンの中で読むだけで，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+  var CAP = 50 * 1024 * 1024;
+  var STEP = 512;
+  var LIMIT = 8192;
+  var TEXT_BYTES = 65536;
+
+  var bytes = null;
+  var name = '';
+  var truncated = false;
+  var shown = STEP;
+  var hex = false;
+  var enc = 'utf-8';
+  var magic = 0;
+  var hits = [];
+  var hitLen = 0;
+
+  /* 見本のボタン */
+  var samples = window.TAIKEN_SAMPLES || [];
+  samples.forEach(function (s) {
+    var b = T.el('button', { type: 'button', text: s.name });
+    b.addEventListener('click', function () { open(s.name, T.b64ToBytes(s.b64), false); });
+    T.$('#fv-samples').appendChild(b);
+  });
+
+  T.$('#fv-file').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    T.$('#fv-status').textContent = '「' + f.name + '」を読んでいます…';
+    var r = new FileReader();
+    r.onload = function () { open(f.name, new Uint8Array(r.result), f.size > CAP); };
+    r.onerror = function () { T.$('#fv-status').textContent = 'ファイルを読めませんでした．もう一度選んでください．'; };
+    r.readAsArrayBuffer(f.size > CAP ? f.slice(0, CAP) : f);
+    this.value = '';
+  });
+
+  function startsWith(arr) {
+    if (bytes.length < arr.length) return false;
+    for (var i = 0; i < arr.length; i++) if (bytes[i] !== arr[i]) return false;
+    return true;
+  }
+  /* 区切りの途中で切れた字を許して，正しい並びかを調べる */
+  function strict(e) {
+    var n = Math.min(bytes.length, TEXT_BYTES);
+    var cuts = n < bytes.length ? 3 : 0;
+    for (var c = 0; c <= cuts; c++) {
+      var s = T.decodeStrict(bytes.subarray(0, n - c), e);
+      if (s !== null) return s;
+    }
+    return null;
+  }
+  function fewControls(s) {
+    if (s.length === 0) return true;
+    var bad = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if ((c < 32 && c !== 9 && c !== 10 && c !== 13) || c === 127) bad++;
+    }
+    return bad / s.length < 0.01;
+  }
+  function kind() {
+    if (bytes.length === 0) return { n: 0, enc: 'utf-8', text: '空のファイルです（0 バイト）．' };
+    if (startsWith([137, 80, 78, 71, 13, 10, 26, 10])) return { n: 8, enc: 'utf-8', text: 'PNG の画像です．先頭の 8 バイト 137 80 78 71 13 10 26 10 が PNG の印です（80 78 71 は 字の P，N，G の番号）．' };
+    if (startsWith([255, 216, 255])) return { n: 3, enc: 'utf-8', text: 'JPEG の画像（写真によく使う形式）です．先頭の 255 216 255 が JPEG の印です．' };
+    if (startsWith([80, 75, 3, 4])) return { n: 4, enc: 'utf-8', text: 'ZIP の形のファイルです．先頭の 80 75 3 4 が印です（80 75 は 字の P，K の番号）．Word や Excel のファイル（.docx，.xlsx）もこの形で，中に部品のファイルが縮めて入っています．' };
+    if (startsWith([37, 80, 68, 70])) return { n: 4, enc: 'utf-8', text: 'PDF の文書です．先頭の 37 80 68 70（字の %PDF の番号）が印です．' };
+    if (startsWith([71, 73, 70, 56])) return { n: 4, enc: 'utf-8', text: 'GIF の画像です．先頭の 71 73 70 56（字の GIF8 の番号）が印です．' };
+    if (startsWith([239, 187, 191])) return { n: 3, enc: 'utf-8', text: 'テキストです．先頭の 239 187 191 は「UTF-8 の約束で書いたテキスト」という印（BOM）です．' };
+    var u = strict('utf-8');
+    if (u !== null && fewControls(u)) {
+      var ascii = true;
+      for (var i = 0; i < Math.min(bytes.length, TEXT_BYTES); i++) if (bytes[i] > 127) { ascii = false; break; }
+      return { n: 0, enc: 'utf-8', text: ascii
+        ? 'テキストです．先頭に印はありません．どのバイトも 0 から 127 で，英数字と記号の番号として読めます．'
+        : 'テキストです．先頭に印はありません．UTF-8 の約束で読むと字になります．' };
+    }
+    var s = strict('shift_jis');
+    if (s !== null && fewControls(s)) return { n: 0, enc: 'shift_jis', text: 'テキストです．先頭に印はありません．UTF-8 の約束では読めず，Shift_JIS の約束で読むと字になります．' };
+    return { n: 0, enc: 'utf-8', text: '先頭に知っている印がなく，文字としても読めません．決まった形式のバイナリのファイルのようです．' };
+  }
+
+  function open(fileName, data, cut) {
+    bytes = data;
+    name = fileName;
+    truncated = cut;
+    shown = Math.min(STEP, bytes.length);
+    hits = [];
+    hitLen = 0;
+    var k = kind();
+    magic = k.n;
+    enc = k.enc;
+    T.$('#fv-status').textContent = '「' + name + '」を開きました．';
+    T.$('#fv-name').textContent = name + '（' + T.fmt(bytes.length) + ' バイト' + (truncated ? '．大きいので最初の 50 MB だけ読みました' : '') + '）';
+    T.$('#fv-kind').textContent = k.text;
+    T.$('#fv-found').textContent = '';
+    T.$('#fv-result').hidden = false;
+    syncEnc();
+    renderBytes();
+    renderText();
+  }
+
+  function renderBytes() {
+    var box = T.clear(T.$('#fv-bytes'));
+    var hitSet = Object.create(null);
+    hits.forEach(function (h) { for (var j = 0; j < hitLen; j++) hitSet[h + j] = true; });
+    var frag = document.createDocumentFragment();
+    for (var row = 0; row < shown; row += 16) {
+      frag.appendChild(T.el('div', { class: 'pos', text: String(row) }));
+      for (var i = row; i < row + 16; i++) {
+        if (i >= shown) { frag.appendChild(T.el('div')); continue; }
+        var cls = 'b';
+        if (i < magic) cls += ' magic';
+        if (hitSet[i]) cls += ' hit';
+        frag.appendChild(T.el('div', { class: cls, text: hex ? T.hex2(bytes[i]) : String(bytes[i]) }));
+      }
+    }
+    box.appendChild(frag);
+    T.$('#fv-shown').textContent = bytes.length === 0 ? '' : '最初の ' + T.fmt(shown) + ' バイトを見せています（全部で ' + T.fmt(bytes.length) + ' バイト）．左の数は，その行の最初のバイトが何バイト目か（0 から数える）です．';
+    T.$('#fv-more').disabled = shown >= Math.min(bytes.length, LIMIT);
+  }
+
+  function renderText() {
+    var n = Math.min(bytes.length, TEXT_BYTES);
+    var s = T.decode(bytes.subarray(0, n), enc) || '';
+    var limit = 20000;
+    T.$('#fv-text').textContent = T.visibleText(s.length > limit ? s.slice(0, limit) : s);
+    var bad = s.split(T.REPLACEMENT).length - 1;
+    var note = (enc === 'utf-8' ? 'UTF-8' : 'Shift_JIS') + ' の約束で読んでいます．';
+    if (bad > 0) note += '約束に合わないバイトの所は ' + T.REPLACEMENT + ' になっています（' + T.fmt(bad) + ' 個）．';
+    note += '見えない文字（改行とタブのほかの制御の文字）は · で見せています．';
+    if (bytes.length > n || s.length > limit) note += '長いので最初の部分だけ見せています．';
+    T.$('#fv-text-note').textContent = note;
+  }
+
+  function syncEnc() {
+    T.$$('.fv-enc').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-enc') === enc ? 'true' : 'false'); });
+  }
+
+  function search() {
+    if (!bytes) return;
+    var q = T.$('#fv-search').value;
+    if (q === '') { T.$('#fv-found').textContent = '探す字を打ってください．'; return; }
+    var pat;
+    if (enc === 'utf-8') pat = T.utf8Encode(q);
+    else {
+      var sj = T.sjisEncode(q);
+      if (sj.missing.length) { T.$('#fv-found').textContent = '「' + sj.missing.join('') + '」は Shift_JIS の表にない字です．'; return; }
+      pat = sj.bytes;
+    }
+    hits = [];
+    hitLen = pat.length;
+    outer:
+    for (var i = 0; i + pat.length <= bytes.length; i++) {
+      for (var j = 0; j < pat.length; j++) if (bytes[i + j] !== pat[j]) continue outer;
+      hits.push(i);
+    }
+    var first = hits.length ? hits[0] : -1;
+    T.$('#fv-found').textContent = '「' + q + '」は ' + (enc === 'utf-8' ? 'UTF-8' : 'Shift_JIS') + ' で ' + T.byteText(pat, false) + ' の ' + pat.length + ' バイトです．このファイルの中に，この並びは ' + T.fmt(hits.length) + ' 個ありました．'
+      + (first >= 0 ? '最初は ' + T.fmt(first) + ' バイト目です（緑の枠）．' : '');
+    if (first >= 0 && first + hitLen > shown) shown = Math.min(Math.ceil((first + hitLen) / STEP) * STEP, bytes.length, LIMIT);
+    renderBytes();
+  }
+
+  T.$('#fv-hex').addEventListener('click', function () {
+    hex = !hex;
+    this.textContent = hex ? '10 進で見る' : '16 進で見る';
+    renderBytes();
+  });
+  T.$('#fv-more').addEventListener('click', function () {
+    shown = Math.min(shown + STEP, bytes.length, LIMIT);
+    renderBytes();
+  });
+  T.$$('.fv-enc').forEach(function (b) {
+    b.addEventListener('click', function () {
+      enc = b.getAttribute('data-enc');
+      syncEnc();
+      renderText();
+      if (hits.length || T.$('#fv-found').textContent) search();
+    });
+  });
+  T.$('#fv-search-btn').addEventListener('click', search);
+  T.$('#fv-search').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') search(); });
+})();
+</script>
+</body>
+</html>

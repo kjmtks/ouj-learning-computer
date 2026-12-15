@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同じ 3 バイト｜学習するコンピュータの基礎 体験ページ</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/common.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="index.html">← トップへ</a>
+  <span class="session">第4回 バイナリデータとテキストデータ</span>
+  <button type="button" id="size-toggle">文字を大きく</button>
+</header>
+<main>
+<h1>同じ 3 バイト</h1>
+<div class="todo">
+  <p><b>すること:</b> 0 から 255 の数を 3 つ入れて，「3 つの読み方で見る」を押します．</p>
+  <p><b>見えるもの:</b> 同じ 3 つの数（3 バイト）を，数として，文字として，色として読んだものが並びます．</p>
+  <p><b>困ったら:</b> 手を挙げてください．</p>
+</div>
+
+<div class="tb-inputs">
+  <div class="tb-input"><label>1 つめ<br><input type="text" inputmode="numeric" id="b0" value="55"></label></div>
+  <div class="tb-input"><label>2 つめ<br><input type="text" inputmode="numeric" id="b1" value="55"></label></div>
+  <div class="tb-input"><label>3 つめ<br><input type="text" inputmode="numeric" id="b2" value="55"></label></div>
+</div>
+<p>見本:
+  <button type="button" class="tb-preset" data-b="55,55,55">55 55 55</button>
+  <button type="button" class="tb-preset" data-b="227,129,130">227 129 130</button>
+  <button type="button" class="tb-preset" data-b="255,0,0">255 0 0</button>
+  <button type="button" class="tb-preset" data-b="0,0,0">0 0 0</button>
+</p>
+<p><b>予想:</b> この 3 バイトは，数として読むと，文字として読むと，色として読むと，どうなるでしょう．</p>
+<p>
+  <button type="button" class="primary" id="tb-show">3 つの読み方で見る</button>
+  <button type="button" id="tb-hide">隠す</button>
+</p>
+<p class="message" id="tb-msg" aria-live="polite"></p>
+
+<div class="tb-readings" id="tb-readings" hidden>
+  <div class="tb-card">
+    <h3>数として読む</h3>
+    <p class="tb-value" id="r-number"></p>
+    <p class="note" id="r-number-how"></p>
+  </div>
+  <div class="tb-card">
+    <h3>文字として読む（UTF-8）</h3>
+    <p class="tb-value" id="r-text"></p>
+    <p class="note" id="r-text-how"></p>
+  </div>
+  <div class="tb-card">
+    <h3>色として読む（赤，緑，青）</h3>
+    <div class="tb-color" id="r-color" role="img" aria-label="3 つの数の色"></div>
+    <p class="note" id="r-color-how"></p>
+  </div>
+</div>
+</main>
+<footer>このページで扱うものは，お使いのパソコンの中だけで動き，どこにも送りません．</footer>
+
+<script>
+(function () {
+  'use strict';
+  var T = Taiken;
+  var ids = ['b0', 'b1', 'b2'];
+
+  function values() {
+    var out = [];
+    for (var i = 0; i < 3; i++) {
+      var v = T.toInt(T.$('#' + ids[i]).value);
+      if (v === null || v < 0 || v > 255) return null;
+      out.push(v);
+    }
+    return out;
+  }
+
+  function render() {
+    var b = values();
+    if (!b) {
+      T.$('#tb-msg').textContent = 'どの枠にも 0 から 255 までの整数を入れてください．';
+      T.$('#tb-readings').hidden = true;
+      return;
+    }
+    T.$('#tb-msg').textContent = '3 バイト: ' + b.join(' ') + '（16 進で ' + b.map(T.hex2).join(' ') + '）';
+    var n = b[0] * 65536 + b[1] * 256 + b[2];
+    T.$('#r-number').textContent = T.fmt(n);
+    T.$('#r-number-how').textContent = b[0] + ' × 65536 ＋ ' + b[1] + ' × 256 ＋ ' + b[2] + ' ＝ ' + T.fmt(n) + '（1 バイトずつ 256 倍の重み）';
+    var s = T.decode(new Uint8Array(b), 'utf-8') || '';
+    var shown = '';
+    var invisible = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c < 32 || c === 127) { invisible++; shown += '·'; } else shown += s.charAt(i);
+    }
+    T.$('#r-text').textContent = shown;
+    var how = 'UTF-8 の約束で読みました．';
+    if (s.indexOf(T.REPLACEMENT) >= 0) how += T.REPLACEMENT + ' は約束に合わないバイトの所です．';
+    if (invisible) how += '· は見えない文字（番号 0 から 31 は制御の文字）です．';
+    T.$('#r-text-how').textContent = how;
+    T.$('#r-color').style.backgroundColor = 'rgb(' + b.join(',') + ')';
+    T.$('#r-color-how').textContent = '赤 ' + b[0] + '，緑 ' + b[1] + '，青 ' + b[2] + '（16 進で #' + b.map(T.hex2).join('') + '）';
+  }
+
+  T.$('#tb-show').addEventListener('click', function () {
+    render();
+    if (values()) T.$('#tb-readings').hidden = false;
+  });
+  T.$('#tb-hide').addEventListener('click', function () { T.$('#tb-readings').hidden = true; });
+  ids.forEach(function (id) {
+    T.$('#' + id).addEventListener('input', function () { if (!T.$('#tb-readings').hidden) render(); else T.$('#tb-msg').textContent = ''; });
+  });
+  T.$$('.tb-preset').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var v = btn.getAttribute('data-b').split(',');
+      for (var i = 0; i < 3; i++) T.$('#' + ids[i]).value = v[i];
+      T.$('#tb-readings').hidden = true;
+      T.$('#tb-msg').textContent = '予想してから「3 つの読み方で見る」を押してください．';
+    });
+  });
+})();
+</script>
+</body>
+</html>
