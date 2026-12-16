@@ -111,7 +111,7 @@ for j, h in enumerate(["シート", "回", "すること"]):
 sheets = [
     ("1-1 はじめの確かめ", "第1回", "式を打って，答えが出るか確かめる"),
     ("2-1 2進と10進", "第2回", "10 進の数を 2 進に，2 進の数を 10 進に"),
-    ("2-2 0.1を足す", "第2回", "0.1 を 1000 回足した値を見る"),
+    ("2-2 0.1を足す", "第2回", "0.1 などを 1000 回足した値を見る"),
     ("2-3 足し算", "第2回", "2 進の足し算と繰り上がり"),
     ("3-1 文字の番号", "第3回", "字の番号を見る"),
     ("3-2 数で絵を描く", "第3回", "数を打ち換えて絵を描く"),
@@ -218,15 +218,34 @@ put(ws, "B11", "=F1003-100", bold=True, size=14, align="center", fill=GRAY, bord
 put(ws, "A13", "自分で =F1003=100 と打ってみる →", align="right")
 inp(ws, "B13", size=14)
 put(ws, "A14", "TRUE は「等しい」，FALSE は「等しくない」という意味です．", size=11, color="555555")
+# 足す数を変えて 1000 回足す（第2回の #halfdo で 0.5 を打つ．空のうちは何も出さない）
+put(ws, "A16", "足す数を変えて，1000 回足す", bold=True)
+put(ws, "A17", "足す数 →", align="right")
+inp(ws, "B17", size=14)
+dvs = DataValidation(type="decimal", operator="between", formula1="-1000", formula2="1000", showErrorMessage=True,
+                     errorTitle="入れられない数です", error="-1000 から 1000 までの数を入れてください．")
+ws.add_data_validation(dvs)
+dvs.add("B17")
+put(ws, "A18", "1000 回足した値（画面の表示）", border=True)
+put(ws, "B18", '=IF(B17="","",I1003)', bold=True, size=14, align="center", fill=GRAY, border=True)
+put(ws, "A19", '=IF(B17="","足す数の 1000 倍と等しいか","1000 回足した値は "&B17*1000&" と等しいか")', border=True)
+put(ws, "B19", '=IF(B17="","",IF(I1003=B17*1000,"等しい","等しくない"))', bold=True, size=14, align="center", fill=GRAY, border=True)
+put(ws, "A20", "小数点以下 13 桁まで見ると", border=True)
+put(ws, "B20", '=IF(B17="","",TEXT(I1003,"0.0000000000000"))', bold=True, size=14, align="center", fill=GRAY, border=True)
+put(ws, "A21", '=IF(B17="","足す数の 1000 倍との差",B17*1000&" との差")', border=True)
+put(ws, "B21", '=IF(B17="","",I1003-B17*1000)', bold=True, size=14, align="center", fill=GRAY, border=True)
+put(ws, "A22", "右の表の I 列に，足す数を 1000 回足していった値が入ります．", size=11, color="555555")
 for j, h in enumerate(["回数", "合計", "小数点以下 13 桁"]):
     put(ws, f"{'EFG'[j]}3", h, bold=True, fill=HEAD, border=True, align="center")
+put(ws, "I3", "足す数を変えた合計", bold=True, fill=HEAD, border=True, align="center")
 for k in range(1000):
     r = 4 + k
     put(ws, f"E{r}", k + 1, align="center")
     put(ws, f"F{r}", 0.1 if k == 0 else f"=F{r - 1}+0.1", align="right")
     put(ws, f"G{r}", f'=TEXT(F{r},"0.0000000000000")', align="right")
+    put(ws, f"I{r}", '=IF($B$17="","",$B$17)' if k == 0 else f'=IF($B$17="","",I{r - 1}+$B$17)', align="right")
 ws.freeze_panes = "A4"
-widths(ws, {"A": 38, "B": 27, "C": 3, "D": 3, "E": 8, "F": 14, "G": 22})
+widths(ws, {"A": 38, "B": 27, "C": 3, "D": 3, "E": 8, "F": 14, "G": 22, "H": 3, "I": 20})
 protect(ws, 120)
 
 # ---------------- 2-3 足し算 ----------------
